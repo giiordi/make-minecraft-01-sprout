@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('./game/', import.meta.url));
 const port = Number(process.env.PORT ?? 8080);
 
-const TYPES = {
+const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -25,9 +25,10 @@ createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   let rel = decodeURIComponent(url.pathname);
   if (rel.endsWith('/')) rel += 'index.html';
+  // Strip any leading ../ run before joining, then refuse anything that escaped game/.
   const path = join(root, normalize(rel).replace(/^(\.\.[/\\])+/, ''));
   if (!path.startsWith(root)) {
-    res.writeHead(403).end('no');
+    res.writeHead(403, { 'content-type': 'text/plain' }).end('no');
     return;
   }
   let size = 0;

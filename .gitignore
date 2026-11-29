@@ -12,3 +12,7 @@ out/
 
 # Local screenshot tooling.
 node_modules/
+
+# Editor and OS scratch.
+.DS_Store
+*.log
