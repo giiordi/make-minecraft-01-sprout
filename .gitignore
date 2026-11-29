@@ -1,0 +1,14 @@
+# Internal working notes and prompts, not part of the entry.
+BRIEF.md
+STATUS.md
+prompt-user.txt
+
+# Kit tooling and its harness files.
+kit/
+kit.tar.gz
+
+# Local dossier output.
+out/
+
+# Local screenshot tooling.
+node_modules/

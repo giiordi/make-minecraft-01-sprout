@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sproutbound — grow your garden into the sky</title>
+<style>
+  :root {
+    --ink: #22401b;
+    --ink-soft: #4d6b42;
+    --leaf: #3f9a2e;
+    --leaf-bright: #7fd94f;
+    --cream: rgba(250, 255, 242, 0.9);
+    --panel-border: rgba(255, 255, 255, 0.85);
+    --shadow: 0 10px 28px rgba(24, 62, 20, 0.22);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    overflow: hidden;
+    background: linear-gradient(180deg, #6cc4ef 0%, #a8e0f7 38%, #d8f5e4 72%, #eefbe0 100%);
+    font-family: ui-rounded, "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    color: var(--ink);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------------- HUD ---------------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+  #hud.on { opacity: 1; }
+  .panel {
+    background: var(--cream);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+  }
+  #goalPanel { position: absolute; top: 18px; left: 18px; width: 316px; padding: 14px 16px 12px; }
+  .eyebrow { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-soft); font-weight: 700; }
+  #goalText { margin: 6px 0 8px; font-size: 14px; line-height: 1.35; font-weight: 600; }
+  #progressLine { font-size: 12px; color: var(--ink-soft); display: flex; gap: 10px; flex-wrap: wrap; }
+  #progressLine b { color: var(--ink); }
+
+  #scorePanel { position: absolute; top: 18px; right: 18px; width: 208px; padding: 12px 14px; }
+  #scoreBig { font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+  #scoreSub { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 8px; }
+  .statRow { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; color: var(--ink-soft); }
+  .statRow b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  #blightWrap { margin-top: 10px; }
+  .meterLabel { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #7a4d86; font-weight: 700; }
+  .meter { height: 9px; margin-top: 4px; border-radius: 6px; background: #e2d7e8; overflow: hidden; }
+  .meter > i { display: block; height: 100%; width: 0%; border-radius: 6px; background: linear-gradient(90deg, #a06ac4, #5d2f74); transition: width .3s ease; }
+
+  #waterPanel { position: absolute; left: 18px; bottom: 18px; padding: 10px 14px; min-width: 168px; }
+  #waterRow { display: flex; align-items: center; gap: 8px; }
+  #waterCount { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #waterPips { display: flex; gap: 2px; margin-top: 6px; }
+  #waterPips i { width: 5px; height: 10px; border-radius: 2px; background: #b6dcea; }
+  #waterPips i.full { background: #3aa8d8; }
+
+  #hotbar {
+    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; gap: 8px; pointer-events: none;
+  }
+  .slot {
+    width: 76px; padding: 7px 6px 6px; text-align: center; position: relative;
+    border-radius: 12px; background: rgba(250, 255, 245, 0.82);
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    box-shadow: 0 6px 16px rgba(24, 62, 20, 0.16);
+    backdrop-filter: blur(6px);
+  }
+  .slot.sel { border-color: var(--leaf); background: rgba(238, 255, 226, 0.96); transform: translateY(-4px); }
+  .slot .key { position: absolute; top: -8px; left: -6px; width: 18px; height: 18px; border-radius: 50%; background: #2f6d22; color: #f3ffe9; font-size: 9px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  .slot .swatch { width: 26px; height: 26px; margin: 0 auto 3px; border-radius: 7px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.14); }
+  .slot .nm { font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+  .slot .ct { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .slot.empty .ct { color: #a4574e; }
+
+  #hint { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); font-size: 11px; color: #2c4d24; background: rgba(255,255,255,.55); border-radius: 999px; padding: 4px 14px; white-space: nowrap; }
+
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; opacity: 0; transition: opacity .2s; }
+  #crosshair.on { opacity: 1; }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(20, 46, 16, .75); box-shadow: 0 0 0 1px rgba(255,255,255,.65); }
+  #crosshair::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #crosshair::after { top: 6px; left: 0; height: 2px; width: 14px; }
+
+  #toast { position: absolute; left: 50%; top: 90px; transform: translate(-50%, -8px); opacity: 0; transition: opacity .2s, transform .2s; background: rgba(31, 62, 22, .85); color: #f4ffe9; font-size: 13px; font-weight: 600; padding: 8px 16px; border-radius: 999px; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------------- screens ---------------- */
+  .screen { position: fixed; inset: 0; display: grid; place-items: center; z-index: 5; }
+  .screen.hidden { display: none; }
+  #title {
+    place-items: start center;
+    padding-top: 26px;
+    background: radial-gradient(120% 90% at 50% 30%, rgba(255,255,255,.18), rgba(30, 74, 34, .18) 70%, rgba(22, 58, 30, .32));
+  }
+  .card { width: min(700px, 90vw); padding: 26px 36px 22px; border-radius: 24px; background: rgba(251, 255, 243, .975); box-shadow: 0 26px 60px rgba(20, 52, 24, .32); border: 1px solid rgba(255,255,255,.9); text-align: center; }
+  #title h1 { margin: 0; font-size: clamp(38px, 6vw, 60px); letter-spacing: .045em; line-height: .95; color: #2d6b1e; text-shadow: 0 3px 0 #d9f4b8, 0 10px 24px rgba(46, 110, 40, .28); }
+  .tagline { margin: 8px 0 3px; font-size: 15px; font-weight: 600; color: #3f6433; }
+  .subtag { margin: 0 auto 14px; max-width: 470px; font-size: 12.5px; line-height: 1.45; color: #5c7a50; }
+  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 22px; text-align: left; font-size: 12px; color: #3d5c33; margin: 0 auto 16px; max-width: 470px; }
+  .controls span b { color: #23421b; }
+  kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border-radius: 5px; background: #eaf6da; border: 1px solid #cbe4ad; border-bottom-width: 2px; font-family: inherit; font-size: 11px; font-weight: 800; color: #2d5a1f; }
+  .cta { display: inline-block; margin-top: 2px; font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #2a6a1d; background: #dcf7bd; border: 1px solid #bfe79a; padding: 11px 24px; border-radius: 999px; box-shadow: 0 6px 0 #b9e294; animation: bob 2.4s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .tinyNote { margin-top: 12px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #81a06f; }
+
+  #end { background: rgba(20, 48, 24, .42); backdrop-filter: blur(3px); }
+  #endCard { width: min(560px, 90vw); }
+  #endTitle { font-size: clamp(32px, 5vw, 48px); margin: 0 0 4px; color: #2d6b1e; }
+  #endCard.fail #endTitle { color: #5d3a6d; }
+  #endWhy { margin: 0 0 18px; font-size: 14px; color: #4c6a41; }
+  .finalStats { display: flex; justify-content: center; gap: 26px; margin: 6px 0 20px; }
+  .finalStats div { text-align: center; }
+  .finalStats b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .finalStats span { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #7d9670; }
+  #endHint { font-size: 12px; color: #5b7750; }
+</style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud">
+    <div id="goalPanel" class="panel">
+      <div class="eyebrow">Sky garden · Spring</div>
+      <div id="goalText">Grow a tower to the sky-beacon and harvest five Moonblooms before the blight eats the heart.</div>
+      <div id="progressLine">
+        <span>Tower <b id="towerVal">0</b>/<b id="towerGoal">20</b></span>
+        <span>Blooms <b id="bloomVal">0</b>/<b id="bloomGoal">5</b></span>
+        <span>Sprouts <b id="sproutVal">0</b></span>
+      </div>
+    </div>
+
+    <div id="scorePanel" class="panel">
+      <div id="scoreSub">Score · blooms + tower</div>
+      <div id="scoreBig">0</div>
+      <div class="statRow"><span>Blooms harvested</span><b id="statBlooms">0</b></div>
+      <div class="statRow"><span>Tower height</span><b id="statTower">0</b></div>
+      <div id="blightWrap">
+        <div class="meterLabel"><span>Blight</span><span id="blightPct">0%</span></div>
+        <div class="meter"><i id="blightFill"></i></div>
+      </div>
+    </div>
+
+    <div id="waterPanel" class="panel">
+      <div class="eyebrow">Canteen</div>
+      <div id="waterRow"><span style="font-size:18px">💧</span><span id="waterCount">24</span><span style="font-size:11px;color:#54724a">water</span></div>
+      <div id="waterPips"></div>
+    </div>
+
+    <div id="hint">WASD move · Space hop · L-click break · R-click place · E plant · Q water · 1-5 pick</div>
+    <div id="hotbar"></div>
+    <div id="crosshair"></div>
+    <div id="toast"></div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="card">
+      <h1>SPROUTBOUND</h1>
+      <p class="tagline">Plant the seeds. Grow the tower. Outgrow the blight.</p>
+      <p class="subtag">You are the gardener of a floating spring meadow. Every seed you tuck into the soil matures into a real block — timber, fronds, petals, crystal, and the rare Moonbloom. Water them or they wither.</p>
+      <div class="controls">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <b>walk</b> · <kbd>Space</kbd> hop</span>
+        <span><kbd>Mouse</kbd> <b>look</b> · click to capture</span>
+        <span><kbd>L-click</kbd> break · <kbd>R-click</kbd> place</span>
+        <span><kbd>E</kbd> plant seed · <kbd>Q</kbd> pour water</span>
+        <span><kbd>1</kbd>-<kbd>5</kbd> pick seed / block</span>
+        <span><kbd>R</kbd> regrow the garden</span>
+      </div>
+      <div class="cta" id="startCta">Click to plant your first seed</div>
+      <div class="tinyNote">Goal · tower 20 high to the beacon · 5 Moonblooms</div>
+    </div>
+  </div>
+
+  <div id="end" class="screen hidden">
+    <div class="card" id="endCard">
+      <h2 id="endTitle">The garden is lost</h2>
+      <p id="endWhy">The blight reached the heart.</p>
+      <div class="finalStats">
+        <div><b id="finalScore">0</b><span>score</span></div>
+        <div><b id="finalBlooms">0</b><span>blooms</span></div>
+        <div><b id="finalTower">0</b><span>tower</span></div>
+        <div><b id="finalTime">0s</b><span>grown for</span></div>
+      </div>
+      <div id="endHint">Press <kbd>R</kbd> to regrow the meadow</div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
