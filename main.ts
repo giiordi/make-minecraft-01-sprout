@@ -1,6 +1,6 @@
-// Sproutbound's hand-in program (Node 22, standard library only).
+// Sproutbound's hand-in program (Node 22+, standard library only).
 //
-// The game itself is game/: plain static files that a desktop browser opens offline
+// The game lives in game/: plain static files a desktop browser opens offline
 // (game/index.html, its ES modules, and the vendored Three.js build — no network request).
 // This program copies game/ and screenshots/ beside it into the output directory and writes
 // dossier.json there with the vendored make.fun library, which is what the judge reads.
@@ -31,6 +31,7 @@ if (!existsSync(join(here, 'game', 'index.html'))) {
   process.exit(1);
 }
 
+console.log(`Sproutbound: handing in from ${here} to ${out}`);
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
